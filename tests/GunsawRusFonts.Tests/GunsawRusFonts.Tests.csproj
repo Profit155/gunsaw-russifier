@@ -9,6 +9,7 @@
     <Compile Include="**/*.cs" Exclude="obj/**/*.cs;bin/**/*.cs" />
     <Compile Include="..\..\src\GunsawRusFonts\FontMap.cs" />
     <Compile Include="..\..\src\GunsawRusFonts\LayoutRules.cs" />
+    <Compile Include="..\..\src\GunsawRusFonts\FontPath.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

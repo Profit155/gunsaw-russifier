@@ -1,22 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Перевод имён врагов прямо в TextAsset 'NameList' (Gunsaw_Data/resources.assets, path_id 1000).
-RandomName(species) (декомпил 13911) режет секцию "[SPECIES]".."[", Split('\n'), берёт случайную строку.
-Поэтому правим ВНУТРИ секции построчно, сохраняя заголовок/число строк/'\r\n' 1:1 и НЕ вводя '[' в имя.
-Доставка: имя становится кириллическим в characterName -> готовые regex состояний (ui_fixes) подхватывают $1.
+"""Сборка русского списка имён врагов: translations/ru/names.txt.
+RandomName(species) (декомпил 13911) режет секцию "[SPECIES]".."[", Split('\\n'), берёт случайную строку.
+Поэтому переводим ВНУТРИ секции построчно, сохраняя заголовок/число строк 1:1 и НЕ вводя '[' в имя.
+Доставка: плагин подменяет NameReader.NameList() содержимым names.txt (NameService.cs), сам
+resources.assets не трогаем. Имя становится кириллическим в characterName -> готовые regex
+состояний (ui_fixes) подхватывают $1.
 
 Режимы:
   python tools/translate_names.py            # dry-run: проверка покрытия секций из DICTS, без записи
-  python tools/translate_names.py --apply    # запись (бэкап оригинала -> .orig, сборка из .orig)
-ВАЖНО при --apply: игру ЗАКРЫТЬ (файл блокируется); ассет грузится при старте -> нужен перезапуск.
-Идемпотентность: всегда собираем из pristine-бэкапа resources.assets.orig (создаётся при первом --apply).
+  python tools/translate_names.py --apply    # запись translations/ru/names.txt
+Источник — англ. NameList из resources.assets.orig, если он есть, иначе из resources.assets.
 """
-import os, sys, shutil, re
+import os, sys, re
 import UnityPy
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 DATA = os.path.join(ROOT, 'Gunsaw_Data')
 ASSET = os.path.join(DATA, 'resources.assets')
 ORIG = ASSET + '.orig'   # pristine (англ.) бэкап
+OUT = os.path.join(ROOT, 'translations', 'ru', 'names.txt')
 
 # Словари перевода по секциям. Расширяем по мере прохода по видам.
 DICTS = {
@@ -82,7 +84,7 @@ def load_text(path):
                 t = d.m_Script
                 if isinstance(t, (bytes, bytearray)):
                     t = t.decode('utf-8', 'replace')
-                return env, obj, d, t
+                return t
     raise SystemExit("NameList не найден в " + path)
 
 def translate_section(text, species, mapping):
@@ -131,12 +133,9 @@ def add_names(text, species, names):
 
 def main():
     apply = '--apply' in sys.argv
-    if apply and not os.path.exists(ORIG):
-        shutil.copy2(ASSET, ORIG)
-        print("Создан pristine-бэкап:", os.path.basename(ORIG))
     src = ORIG if os.path.exists(ORIG) else ASSET  # источник истины — англ. оригинал (идемпотентно)
 
-    env, obj, d, text = load_text(src)
+    text = load_text(src)
     print("Источник:", os.path.basename(src), "| длина:", len(text))
 
     new_text = text
@@ -166,35 +165,12 @@ def main():
             print("[%s] добавлено новых имён: %d (%s)" % (species, k, ", ".join(names)))
 
     if not apply:
-        print("\nDRY-RUN ок: все имена секций покрыты. Запуск с --apply запишет в resources.assets.")
+        print("\nDRY-RUN ок: все имена секций покрыты. Запуск с --apply запишет translations/ru/names.txt.")
         return
 
-    # запись
-    d.m_Script = new_text
-    d.save()
-    try:
-        blob = env.file.save()
-    except Exception:
-        blob = env.file.save(packer="original")
-    tmp = ASSET + '.tmp'
-    with open(tmp, 'wb') as f:
-        f.write(blob)
-    os.replace(tmp, ASSET)
-    print("\nЗАПИСАНО в", os.path.basename(ASSET))
-
-    # верификация
-    _, _, _, check = load_text(ASSET)
-    for species, mapping in DICTS.items():
-        s = check.rfind('[' + species + ']'); e = check.find('[', s+1)
-        seg = check[s:(e if e>0 else len(check))]
-        sample = [v for v in mapping.values()][:3]
-        ok = all(v in seg for v in sample)
-        print("Верификация [%s]: примеры %s -> %s" % (species, sample, "НАЙДЕНЫ" if ok else "НЕ найдены"))
-    for species, names in ADDITIONS.items():
-        s = check.find('[' + species + ']'); e = check.find('[', s+1)
-        seg = check[s:(e if e>0 else len(check))]
-        ok = all((n + '\r') in seg for n in names)
-        print("Верификация дополнений [%s]: %s" % (species, "НАЙДЕНЫ" if ok else "НЕ найдены"))
+    with open(OUT, 'w', encoding='utf-8', newline='') as f:
+        f.write(new_text)
+    print("\nЗАПИСАНО в", os.path.relpath(OUT, ROOT))
 
 if __name__ == '__main__':
     try:

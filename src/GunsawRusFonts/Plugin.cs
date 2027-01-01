@@ -5,7 +5,7 @@ using HarmonyLib;
 
 namespace GunsawRusFonts
 {
-    [BepInPlugin("gunsaw.rusfonts", "Gunsaw RUS Fonts & Layout", "0.2.0")]
+    [BepInPlugin("gunsaw.rusfonts", "Gunsaw RUS Fonts & Layout", "0.3.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -17,6 +17,9 @@ namespace GunsawRusFonts
         {
             Log = Logger;
             FontsDir = Path.Combine(Paths.GameRootPath, "fonts");
+            // Шрифты из такой папки грузятся по относительному пути, см. FontPath.
+            if (!FontPath.IsAscii(Paths.GameRootPath))
+                System.Environment.CurrentDirectory = Paths.GameRootPath;
 
             FontMap = LoadFontMap(Path.Combine(FontsDir, "font_map.txt"));
             LayoutRules = LoadLayoutRules(Path.Combine(FontsDir, "layout_rules.txt"));
@@ -27,6 +30,7 @@ namespace GunsawRusFonts
             var harmony = new Harmony("gunsaw.rusfonts");
             harmony.PatchAll();
             PatchFallbackOutlineFix(harmony);
+            NameService.Patch(harmony, Path.Combine(Paths.BepInExRootPath, "Translation", "ru", "names.txt"));
             LayoutService.Hook();
             EnableMatchMaterialPresets();
             Log.LogInfo("GunsawRusFonts initialized");

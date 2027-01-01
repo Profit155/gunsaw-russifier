@@ -48,7 +48,7 @@ namespace GunsawRusFonts
             // LoadFontFace(Font, ...) перенаправляются на наш файл Harmony-патчами ниже.
             var marker = new Font(assetName + "_src");
             marker.hideFlags = HideFlags.DontSave;
-            _sources[marker] = ttfPath;
+            _sources[marker] = FontPath.ForNative(ttfPath, BepInEx.Paths.GameRootPath);
 
             // Канонический путь TMP: ассет, атлас, материал и пакер делает сам TMP.
             var fa = TMP_FontAsset.CreateFontAsset(marker, SamplingPointSize, Padding,
